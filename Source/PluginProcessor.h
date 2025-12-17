@@ -40,6 +40,8 @@ public:
   static constexpr const char* paramOrder = "hoaOrder";
   static constexpr const char* paramBands = "numBands";
   static constexpr const char* paramBandDistributionBias = "bandDistributionBias";
+  static constexpr const char* paramPosModRateHz = "posModRateHz";
+  static constexpr const char* paramPosModDepthDeg = "posModDepthDeg";
   static constexpr const char* paramHorizSpread = "horizSpread";
   static constexpr const char* paramSphereSpread = "sphereSpread";
   static constexpr const char* paramDecorrelation = "decorrelation";
@@ -484,6 +486,7 @@ private:
 
     void updateDSPFromParametersIfNeeded();
     void computeBandAndCloudDirections();
+    void updateModulatedDirectionsAndWeights (int numBands, int numSamples);
 
     juce::AudioProcessorValueTreeState apvts;
     MultiBandSplitter splitter;
@@ -564,6 +567,9 @@ private:
     std::array<std::array<float, (size_t) kCloudSize>, (size_t) kMaxBands> cloudAlphaUnit;
     std::array<std::array<float, (size_t) kCloudSize>, (size_t) kMaxBands> cloudBeta;
 
+    std::array<float, (size_t) kMaxBands> bandPositionPhaseOffsets {};
+    double positionModPhase = 0.0;
+
     std::array<Vec3, (size_t) kMaxBands> bandCenterDirections;
     std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kMaxBands> shCenter;
     std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kMaxBands> shCenterL;
@@ -573,6 +579,15 @@ private:
     std::array<std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kCloudSize>, (size_t) kMaxBands> shWeights;
     std::array<std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kCloudSize>, (size_t) kMaxBands> shWeightsL;
     std::array<std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kCloudSize>, (size_t) kMaxBands> shWeightsR;
+
+    // Per-block modulated weights (when position modulation is enabled).
+    std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kMaxBands> shCenterMod;
+    std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kMaxBands> shCenterLMod;
+    std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kMaxBands> shCenterRMod;
+
+    std::array<std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kCloudSize>, (size_t) kMaxBands> shWeightsMod;
+    std::array<std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kCloudSize>, (size_t) kMaxBands> shWeightsLMod;
+    std::array<std::array<std::array<float, (size_t) kMaxHoaChannels>, (size_t) kCloudSize>, (size_t) kMaxBands> shWeightsRMod;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Freq_HOASpatAudioProcessor)
 };

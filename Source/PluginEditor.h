@@ -48,6 +48,14 @@ private:
   juce::Slider bandBias;
   std::unique_ptr<SliderAttachment> bandBiasAttachment;
 
+  juce::Label posModRateLabel;
+  juce::Slider posModRate;
+  std::unique_ptr<SliderAttachment> posModRateAttachment;
+
+  juce::Label posModDepthLabel;
+  juce::Slider posModDepth;
+  std::unique_ptr<SliderAttachment> posModDepthAttachment;
+
   juce::Label horizLabel;
   juce::Slider horiz;
   std::unique_ptr<SliderAttachment> horizAttachment;

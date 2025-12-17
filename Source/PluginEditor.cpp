@@ -39,6 +39,20 @@ Freq_HOASpatAudioProcessorEditor::Freq_HOASpatAudioProcessorEditor (Freq_HOASpat
   addAndMakeVisible (bandBias);
   bandBiasAttachment = std::make_unique<SliderAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramBandDistributionBias, bandBias);
 
+  posModRateLabel.setText ("Position Mod Rate (Hz)", juce::dontSendNotification);
+  addAndMakeVisible (posModRateLabel);
+  posModRate.setSliderStyle (juce::Slider::LinearHorizontal);
+  posModRate.setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 18);
+  addAndMakeVisible (posModRate);
+  posModRateAttachment = std::make_unique<SliderAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramPosModRateHz, posModRate);
+
+  posModDepthLabel.setText ("Position Mod Depth (deg)", juce::dontSendNotification);
+  addAndMakeVisible (posModDepthLabel);
+  posModDepth.setSliderStyle (juce::Slider::LinearHorizontal);
+  posModDepth.setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 18);
+  addAndMakeVisible (posModDepth);
+  posModDepthAttachment = std::make_unique<SliderAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramPosModDepthDeg, posModDepth);
+
   horizLabel.setText ("Horizontal Spread", juce::dontSendNotification);
   addAndMakeVisible (horizLabel);
   horiz.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -92,7 +106,7 @@ Freq_HOASpatAudioProcessorEditor::Freq_HOASpatAudioProcessorEditor (Freq_HOASpat
   addAndMakeVisible (trim);
   trimAttachment = std::make_unique<SliderAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramOutputTrimDb, trim);
 
-  setSize (520, 364);
+  setSize (520, 428);
 }
 
 Freq_HOASpatAudioProcessorEditor::~Freq_HOASpatAudioProcessorEditor()
@@ -131,6 +145,14 @@ void Freq_HOASpatAudioProcessorEditor::resized()
   auto line2b = row (24);
   bandBiasLabel.setBounds (line2b.removeFromLeft (140));
   bandBias.setBounds (line2b);
+
+  auto line2c = row (24);
+  posModRateLabel.setBounds (line2c.removeFromLeft (140));
+  posModRate.setBounds (line2c);
+
+  auto line2d = row (24);
+  posModDepthLabel.setBounds (line2d.removeFromLeft (140));
+  posModDepth.setBounds (line2d);
 
   auto line3 = row (24);
   horizLabel.setBounds (line3.removeFromLeft (140));
