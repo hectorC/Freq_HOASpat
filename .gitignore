@@ -1,0 +1,46 @@
+# JUCE / Projucer generated
+JuceLibraryCode/
+Builds/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+
+# Build outputs / intermediates
+x64/
+Debug/
+Release/
+**/Debug/
+**/Release/
+**/x64/
+**/ipch/
+**/*.obj
+**/*.pdb
+**/*.ilk
+**/*.idb
+**/*.tlog
+**/*.log
+**/*.iobj
+**/*.ipdb
+**/*.exp
+**/*.lib
+
+# Plugin/binary artifacts
+**/*.dll
+**/*.vst3
+**/*.exe
+
+# Audio project clutter
+Backups/
+*.rpp-bak
+testing.rpp
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
