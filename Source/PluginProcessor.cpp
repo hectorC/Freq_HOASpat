@@ -213,18 +213,14 @@ void Freq_HOASpatAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     const float decorAmount = apvts.getRawParameterValue (paramDecorrelation)->load();
     const float dryAmount = 1.0f - decorAmount;
-    const bool cloudsEnabled = apvts.getRawParameterValue (paramCloudsEnabled)->load() >= 0.5f;
     const float posModRateHz = apvts.getRawParameterValue (paramPosModRateHz)->load();
     const float posModDepthDeg = apvts.getRawParameterValue (paramPosModDepthDeg)->load();
     const float outputTrimDb = apvts.getRawParameterValue (paramOutputTrimDb)->load();
     const float outputGain = juce::Decibels::decibelsToGain (outputTrimDb);
-    const float cloudTrimDb = apvts.getRawParameterValue (paramCloudTrimDb)->load();
-    const float cloudGain = juce::Decibels::decibelsToGain (cloudTrimDb);
 
     // Weaker normalization so level doesn't drop as quickly with more bands.
-    // Clouds are additionally normalised per-band so they don't just sound louder.
+    // (Clouds feature removed.)
     const float perBandScale = 1.0f / std::pow ((float) juce::jmax (1, numBands), 0.25f);
-    const float perCloudSourceScale = perBandScale / std::sqrt ((float) kCloudSize);
 
     const bool posModEnabled = (posModRateHz > 0.0001f && posModDepthDeg > 0.0001f);
     if (posModEnabled)
@@ -233,9 +229,6 @@ void Freq_HOASpatAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const auto& centerW = (posModEnabled ? shCenterMod : shCenter);
     const auto& centerWL = (posModEnabled ? shCenterLMod : shCenterL);
     const auto& centerWR = (posModEnabled ? shCenterRMod : shCenterR);
-    const auto& cloudW = (posModEnabled ? shWeightsMod : shWeights);
-    const auto& cloudWL = (posModEnabled ? shWeightsLMod : shWeightsL);
-    const auto& cloudWR = (posModEnabled ? shWeightsRMod : shWeightsR);
 
     float* outPtrs[kMaxHoaChannels]{};
     for (int ch = 0; ch < effectiveHoaChannels; ++ch)
@@ -246,92 +239,33 @@ void Freq_HOASpatAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         const float* bandL = delayedSplitScratch.getReadPointer (b * 2);
         const float* bandR = (numInputChans > 1) ? delayedSplitScratch.getReadPointer (b * 2 + 1) : nullptr;
 
-        if (! cloudsEnabled)
+        const auto& weights = centerW[(size_t) b];
+        const auto& weightsL = centerWL[(size_t) b];
+        const auto& weightsR = centerWR[(size_t) b];
+
+        auto& dec = decorrelators[(size_t) b][0];
+
+        for (int n = 0; n < numSamples; ++n)
         {
-            const auto& weights = (numInputChans > 1 ? centerW[(size_t) b] : centerW[(size_t) b]);
-            const auto& weightsL = centerWL[(size_t) b];
-            const auto& weightsR = centerWR[(size_t) b];
+            const float inL = bandL[n];
+            const float inR = (bandR != nullptr ? bandR[n] : inL);
 
-            auto& dec = decorrelators[(size_t) b][0];
+            // Use mid as the point source signal (preserves mono compatibility).
+            const float mid = 0.5f * (inL + inR);
+            const float inScaled = mid * perBandScale;
 
-            for (int n = 0; n < numSamples; ++n)
+            const float decOut = dec.process (inScaled);
+            const float src = (dryAmount * inScaled + decorAmount * decOut) * outputGain;
+
+            if (numInputChans > 1)
             {
-                const float inL = bandL[n];
-                const float inR = (bandR != nullptr ? bandR[n] : inL);
-
-                // Use mid as the point source signal (preserves mono compatibility).
-                const float mid = 0.5f * (inL + inR);
-                const float inScaled = mid * perBandScale;
-
-                const float decOut = dec.process (inScaled);
-                const float src = (dryAmount * inScaled + decorAmount * decOut) * outputGain;
-
-                if (numInputChans > 1)
-                {
-                    // Preserve stereo a bit by encoding mid with a tiny L/R azimuth offset.
-                    // (This avoids recomputing SH per-sample.)
-                    for (int ch = 0; ch < effectiveHoaChannels; ++ch)
-                        outPtrs[ch][n] += src * 0.5f * (weightsL[(size_t) ch] + weightsR[(size_t) ch]);
-                }
-                else
-                {
-                    for (int ch = 0; ch < effectiveHoaChannels; ++ch)
-                        outPtrs[ch][n] += src * weights[(size_t) ch];
-                }
+                // Preserve stereo a bit by encoding mid with a tiny L/R azimuth offset.
+                // (This avoids recomputing SH per-sample.)
+                for (int ch = 0; ch < effectiveHoaChannels; ++ch)
+                    outPtrs[ch][n] += src * 0.5f * (weightsL[(size_t) ch] + weightsR[(size_t) ch]);
             }
-
-            continue;
-        }
-
-        // Clouds mode: keep a dry point at band center, and distribute only the decorrelated
-        // component across the cloud directions. This avoids duplicating the dry signal across
-        // many sources (which mainly reads as louder, not wider).
-        {
-            const auto& weights = (numInputChans > 1 ? centerW[(size_t) b] : centerW[(size_t) b]);
-            const auto& weightsL = centerWL[(size_t) b];
-            const auto& weightsR = centerWR[(size_t) b];
-
-            for (int n = 0; n < numSamples; ++n)
+            else
             {
-                const float inL = bandL[n];
-                const float inR = (bandR != nullptr ? bandR[n] : inL);
-                const float mid = 0.5f * (inL + inR);
-                const float inScaled = mid * perBandScale;
-
-                const float src = (dryAmount * inScaled) * outputGain;
-
-                if (numInputChans > 1)
-                {
-                    for (int ch = 0; ch < effectiveHoaChannels; ++ch)
-                        outPtrs[ch][n] += src * 0.5f * (weightsL[(size_t) ch] + weightsR[(size_t) ch]);
-                }
-                else
-                {
-                    for (int ch = 0; ch < effectiveHoaChannels; ++ch)
-                        outPtrs[ch][n] += src * weights[(size_t) ch];
-                }
-            }
-        }
-
-        for (int s = 0; s < kCloudSize; ++s)
-        {
-            const bool useLeft = (s % 2 == 0);
-            const auto& weights = (numInputChans > 1 ? (useLeft ? cloudWL[(size_t) b][(size_t) s]
-                                            : cloudWR[(size_t) b][(size_t) s])
-                                        : cloudW[(size_t) b][(size_t) s]);
-
-            auto& dec = decorrelators[(size_t) b][(size_t) s];
-
-            for (int n = 0; n < numSamples; ++n)
-            {
-                // Use mid here so Clouds doesn't accidentally amplify stereo side content
-                // (which can happen if we feed raw L/R into multiple uncorrelated decorrelators).
-                const float inRaw = (numInputChans > 1 ? (0.5f * (bandL[n] + bandR[n])) : bandL[n]);
-                const float inScaled = inRaw * perCloudSourceScale;
-
-                const float decOut = dec.process (inScaled);
-                const float src = (decorAmount * decOut) * outputGain * cloudGain;
-
                 for (int ch = 0; ch < effectiveHoaChannels; ++ch)
                     outPtrs[ch][n] += src * weights[(size_t) ch];
             }
@@ -378,7 +312,6 @@ void Freq_HOASpatAudioProcessor::setStateInformation (const void* data, int size
     lastSphereSpread = -1.0f;
     lastBandDistributionBias = -1.0f;
     lastDecorrelation = -1.0f;
-    lastCloudsEnabled = ! lastCloudsEnabled;
     lastBandDelayMs = -1.0f;
     lastDelaySeed = ~delaySeed.load();
     lastPositionSeed = ~positionSeed.load();
@@ -447,22 +380,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout Freq_HOASpatAudioProcessor::
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.0f, 1.0f),
         0.65f));
 
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
-        paramCloudsEnabled,
-        "Clouds",
-        true));
-
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
-        paramCloudsTimeVarianceEnabled,
-        "Cloud Time Variance",
-        true));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        paramCloudTrimDb,
-        "Cloud Trim",
-        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.01f, 1.0f),
-        0.0f));
-
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         paramBandDelayMs,
         "Band Delay Spread (ms)",
@@ -485,8 +402,6 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
     const float horizSpread = apvts.getRawParameterValue (paramHorizSpread)->load();
     const float sphereSpread = apvts.getRawParameterValue (paramSphereSpread)->load();
     const float decor = apvts.getRawParameterValue (paramDecorrelation)->load();
-    const bool cloudsEnabled = apvts.getRawParameterValue (paramCloudsEnabled)->load() >= 0.5f;
-    const bool cloudsTimeVarEnabled = apvts.getRawParameterValue (paramCloudsTimeVarianceEnabled)->load() >= 0.5f;
     const float bandDelayMs = apvts.getRawParameterValue (paramBandDelayMs)->load();
     const uint32_t seed = delaySeed.load();
     const uint32_t posSeed = positionSeed.load();
@@ -528,11 +443,9 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
         needsDirectionRecalc = true;
     }
 
-    const bool cloudsTimeVarChanged = (cloudsTimeVarEnabled != lastCloudsTimeVarianceEnabled);
-    if (decor != lastDecorrelation || cloudsTimeVarChanged)
+    if (decor != lastDecorrelation)
     {
         lastDecorrelation = decor;
-        lastCloudsTimeVarianceEnabled = cloudsTimeVarEnabled;
 
         // Scale decorrelator depth with the user parameter.
         juce::Random rng (0xDEC0DEu);
@@ -543,34 +456,15 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
             {
                 const int baseDelay = 6 + (int) rng.nextInt (90);
                 float depth = (0.2f + 10.0f * decor) * bandScale;
-
-                // Optional A/B: remove time variance for the cloud sources.
-                // When Clouds is enabled, sources are indices [0..kCloudSize-1].
-                // When Clouds is disabled, only index 0 is used (keep its motion unchanged).
-                if (cloudsEnabled && ! cloudsTimeVarEnabled)
-                    depth = 0.0f;
-
                 const float lfoHz = 0.05f + rng.nextFloat() * 0.35f;
                 const float apA1 = 0.2f + rng.nextFloat() * 0.6f;
                 const float apA2 = 0.2f + rng.nextFloat() * 0.6f;
                 decorrelators[(size_t) b][(size_t) s].configure (baseDelay, depth, lfoHz, apA1, apA2);
             }
         }
-
-        needsDirectionRecalc = true; // cloud radius depends on decor
     }
 
-    if (cloudsEnabled != lastCloudsEnabled)
-    {
-        lastCloudsEnabled = cloudsEnabled;
-        // Doesn't change weights/directions, but it changes scaling and which weights we use.
-
-        // Force a decorrelator reconfigure on next call so the cloud time-variance toggle
-        // is applied consistently when entering/leaving Clouds mode.
-        lastDecorrelation = -1.0f;
-    }
-
-    // Re-randomize per-band position assignment and cloud offsets.
+    // Re-randomize per-band position assignment.
     if (posSeed != lastPositionSeed)
     {
         lastPositionSeed = posSeed;
@@ -578,11 +472,6 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
         for (int b = 0; b < kMaxBands; ++b)
         {
             bandPositionPhaseOffsets[(size_t) b] = rng.nextFloat() * juce::MathConstants<float>::twoPi;
-            for (int s = 0; s < kCloudSize; ++s)
-            {
-                cloudAlphaUnit[(size_t) b][(size_t) s] = rng.nextFloat();
-                cloudBeta[(size_t) b][(size_t) s] = rng.nextFloat() * juce::MathConstants<float>::twoPi;
-            }
         }
 
         needsDirectionRecalc = true;
@@ -631,7 +520,6 @@ void Freq_HOASpatAudioProcessor::computeBandAndCloudDirections()
     const int numBands = splitter.getNumBands();
     const float horiz = lastHorizSpread;
     const float sphere = lastSphereSpread;
-    const float decor = lastDecorrelation;
 
     // Deterministic per-instance randomization of band positions.
     std::vector<int> perm;
@@ -651,9 +539,6 @@ void Freq_HOASpatAudioProcessor::computeBandAndCloudDirections()
     const float span = horiz * juce::MathConstants<float>::twoPi;
     const float step = (numBands > 0) ? (span / (float) numBands) : 0.0f;
     const float start = -0.5f * span;
-
-    const float maxCloudAngle = (juce::MathConstants<float>::pi / 3.5f); // ~51deg
-    const float cloudAngle = juce::jlimit (0.0f, maxCloudAngle, decor * maxCloudAngle);
 
     const float stereoOffsetRad = horiz * (juce::MathConstants<float>::pi / 6.0f); // up to 30deg
 
@@ -694,33 +579,7 @@ void Freq_HOASpatAudioProcessor::computeBandAndCloudDirections()
         Vec3 e1 = normalise (cross (ref, center));
         Vec3 e2 = normalise (cross (center, e1));
 
-        for (int s = 0; s < kCloudSize; ++s)
-        {
-            const float alpha = cloudAlphaUnit[(size_t) b][(size_t) s] * cloudAngle;
-            const float beta = cloudBeta[(size_t) b][(size_t) s];
-            const float ca = std::cos (alpha);
-            const float sa = std::sin (alpha);
-
-            const Vec3 dir = normalise (Vec3 {
-                center.x * ca + (e1.x * std::cos (beta) + e2.x * std::sin (beta)) * sa,
-                center.y * ca + (e1.y * std::cos (beta) + e2.y * std::sin (beta)) * sa,
-                center.z * ca + (e1.z * std::cos (beta) + e2.z * std::sin (beta)) * sa
-            });
-
-            sourceDirections[(size_t) b][(size_t) s] = dir;
-
-            float az = 0.0f, el = 0.0f;
-            vecToAzEl (dir, az, el);
-            computeRealSH_AcnSn3d (effectiveOrder, az, el, shWeights[(size_t) b][(size_t) s]);
-
-            computeRealSH_AcnSn3d (effectiveOrder, az - stereoOffsetRad, el, shWeightsL[(size_t) b][(size_t) s]);
-            computeRealSH_AcnSn3d (effectiveOrder, az + stereoOffsetRad, el, shWeightsR[(size_t) b][(size_t) s]);
-        }
     }
-
-    for (int b = numBands; b < kMaxBands; ++b)
-        for (int s = 0; s < kCloudSize; ++s)
-            sourceDirections[(size_t) b][(size_t) s] = Vec3 { 1.0f, 0.0f, 0.0f };
 
     for (int b = numBands; b < kMaxBands; ++b)
     {
@@ -746,12 +605,8 @@ void Freq_HOASpatAudioProcessor::updateModulatedDirectionsAndWeights (int numBan
     positionModPhase += phaseInc;
     positionModPhase = std::fmod (positionModPhase, juce::MathConstants<double>::twoPi);
 
-    const float decor = lastDecorrelation;
     const float horiz = lastHorizSpread;
     const float stereoOffsetRad = horiz * (juce::MathConstants<float>::pi / 6.0f); // up to 30deg
-
-    const float maxCloudAngle = (juce::MathConstants<float>::pi / 3.5f); // ~51deg
-    const float cloudAngle = juce::jlimit (0.0f, maxCloudAngle, decor * maxCloudAngle);
 
     for (int b = 0; b < numBands; ++b)
     {
@@ -783,33 +638,6 @@ void Freq_HOASpatAudioProcessor::updateModulatedDirectionsAndWeights (int numBan
         computeRealSH_AcnSn3d (effectiveOrder, azC - stereoOffsetRad, elC, shCenterLMod[(size_t) b]);
         computeRealSH_AcnSn3d (effectiveOrder, azC + stereoOffsetRad, elC, shCenterRMod[(size_t) b]);
 
-        // Orthonormal basis around modulated center
-        ref = Vec3 { 0.0f, 0.0f, 1.0f };
-        if (std::abs (dot (center, ref)) > 0.9f)
-            ref = Vec3 { 0.0f, 1.0f, 0.0f };
-
-        const Vec3 m1 = normalise (cross (ref, center));
-        const Vec3 m2 = normalise (cross (center, m1));
-
-        for (int s = 0; s < kCloudSize; ++s)
-        {
-            const float alpha = cloudAlphaUnit[(size_t) b][(size_t) s] * cloudAngle;
-            const float beta = cloudBeta[(size_t) b][(size_t) s];
-            const float ca = std::cos (alpha);
-            const float sa = std::sin (alpha);
-
-            const Vec3 dir = normalise (Vec3 {
-                center.x * ca + (m1.x * std::cos (beta) + m2.x * std::sin (beta)) * sa,
-                center.y * ca + (m1.y * std::cos (beta) + m2.y * std::sin (beta)) * sa,
-                center.z * ca + (m1.z * std::cos (beta) + m2.z * std::sin (beta)) * sa
-            });
-
-            float az = 0.0f, el = 0.0f;
-            vecToAzEl (dir, az, el);
-            computeRealSH_AcnSn3d (effectiveOrder, az, el, shWeightsMod[(size_t) b][(size_t) s]);
-            computeRealSH_AcnSn3d (effectiveOrder, az - stereoOffsetRad, el, shWeightsLMod[(size_t) b][(size_t) s]);
-            computeRealSH_AcnSn3d (effectiveOrder, az + stereoOffsetRad, el, shWeightsRMod[(size_t) b][(size_t) s]);
-        }
     }
 }
 

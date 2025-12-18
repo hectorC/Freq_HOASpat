@@ -2,7 +2,7 @@
 
 A JUCE VST3 effect that splits a mono/stereo input into multiple frequency bands and encodes those bands into a Higher-Order Ambisonics (HOA) soundfield.
 
-The intent is to turn spectral content into a spatial “constellation”: low/mid/high bands can occupy different directions, optionally with diffuse/decorrelated “clouds”, per-band delay decorrelation, randomized band-to-position assignment, and slow position modulation.
+The intent is to turn spectral content into a spatial “constellation”: low/mid/high bands can occupy different directions, with per-band decorrelation, optional inter-band delay decorrelation, randomized band-to-position assignment, and slow position modulation.
 
 ## Audio I/O
 
@@ -28,7 +28,7 @@ The intent is to turn spectral content into a spatial “constellation”: low/m
    - The band audio is encoded into HOA via real spherical harmonics (ACN/SN3D).
 
 4. **Decorrelators / diffusion**
-   - A decorrelator crossfade is applied per band (and per cloud point when Clouds is enabled).
+  - A decorrelator crossfade is applied per band.
 
 5. **Output trim**
    - A final post-encode gain is applied via `Output Trim`.
@@ -71,30 +71,7 @@ The intent is to turn spectral content into a spatial “constellation”: low/m
 ### Decorrelation
 - **Decorrelation:** `0.0 … 1.0`
   - Crossfades between dry and decorrelated signal.
-  - With **Clouds OFF**: decorrelation changes the texture/phase of each band at its (single) band direction.
-  - With **Clouds ON**: decorrelation also controls cloud spread (see below).
-
-### Clouds
-- **Clouds (on/off)**
-  - When enabled, each band has:
-    - **1 dry point source** at the band’s center direction, and
-    - **6 cloud points** (virtual sources) around it for the decorrelated component.
-
-**Cloud spread distance**
-- Cloud points are not placed in meters; they are **directions** on the unit sphere.
-- Each cloud point is offset by an angle up to approximately **51°** from the band center when `Decorrelation = 1.0`.
-- At smaller decorrelation values, the maximum cloud angle scales down proportionally.
-
-**Important loudness note**
-- Clouds are designed to avoid “just getting louder” by:
-  - keeping the **dry** signal only at the band center, and
-  - distributing **only the decorrelated component** to cloud points,
-  - with additional normalization across the 6 cloud points.
-
-### Cloud Trim
-- **Cloud Trim (dB):** `-24 … +12`
-  - Adjusts the level of the **cloud layer only** (the decorrelated energy distributed to cloud directions).
-  - Does not affect the dry anchor at the band center.
+  - This changes the texture/phase of each band at its band direction.
 
 ### Inter-band Delay Spread
 - **Band Delay Spread (ms):** `0 … 2000`
@@ -113,7 +90,7 @@ These do not add parameters; they change internal seeds and are saved with the p
 
 - **Re-randomize positions**
   - Changes which frequency band maps to which direction (a deterministic permutation).
-  - Also re-randomizes the per-band motion phase offsets and cloud scatter pattern.
+  - Also re-randomizes the per-band motion phase offsets.
 
 ## Practical Usage Notes
 
@@ -121,10 +98,6 @@ These do not add parameters; they change internal seeds and are saved with the p
   - For **3rd order**, configure the track/bus to **16 channels** (e.g. in REAPER: track channels = 16).
   - For **2nd order**, use **9 channels**.
   - For **1st order**, use **4 channels**.
-
-- **Comparing Clouds ON/OFF:**
-  - Set `Decorrelation` around `0.6–1.0` for the most obvious difference.
-  - At `Decorrelation = 0`, Clouds should have minimal audible effect (by design).
 
 - **If the UI/parameters look “old” in REAPER:**
   - REAPER can cache plugins; re-scan or restart after installing a new build.

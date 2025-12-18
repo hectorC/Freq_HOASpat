@@ -75,18 +75,11 @@ private:
   juce::TextButton rerandomizeDelays;
   juce::TextButton rerandomizePositions;
 
-  juce::ToggleButton clouds;
-  juce::ToggleButton cloudsTimeVar;
-  std::unique_ptr<ButtonAttachment> cloudsAttachment;
-  std::unique_ptr<ButtonAttachment> cloudsTimeVarAttachment;
-
-  juce::Label cloudTrimLabel;
-  juce::Slider cloudTrim;
-  std::unique_ptr<SliderAttachment> cloudTrimAttachment;
-
   juce::Label trimLabel;
   juce::Slider trim;
   std::unique_ptr<SliderAttachment> trimAttachment;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Freq_HOASpatAudioProcessorEditor)
+  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Freq_HOASpatAudioProcessorEditor)
+
 };
+

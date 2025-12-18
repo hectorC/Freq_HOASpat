@@ -45,9 +45,6 @@ public:
   static constexpr const char* paramHorizSpread = "horizSpread";
   static constexpr const char* paramSphereSpread = "sphereSpread";
   static constexpr const char* paramDecorrelation = "decorrelation";
-  static constexpr const char* paramCloudsEnabled = "cloudsEnabled";
-  static constexpr const char* paramCloudsTimeVarianceEnabled = "cloudsTimeVarianceEnabled";
-  static constexpr const char* paramCloudTrimDb = "cloudTrimDb";
   static constexpr const char* paramBandDelayMs = "bandDelayMs";
   static constexpr const char* paramOutputTrimDb = "outputTrimDb";
 
@@ -87,7 +84,7 @@ public:
 private:
     //==============================================================================
 
-  static constexpr int kCloudSize = 6; // virtual sources per band
+  static constexpr int kCloudSize = 1; // (Clouds feature removed; keep a single decorrelator instance per band)
 
   static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
@@ -503,8 +500,6 @@ private:
     float lastSphereSpread = -1.0f;
     float lastBandDistributionBias = -1.0f;
     float lastDecorrelation = -1.0f;
-    bool lastCloudsEnabled = true;
-    bool lastCloudsTimeVarianceEnabled = true;
     float lastBandDelayMs = -1.0f;
     uint32_t lastDelaySeed = 0;
     uint32_t lastPositionSeed = 0;
