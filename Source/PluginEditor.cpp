@@ -99,6 +99,17 @@ Freq_HOASpatAudioProcessorEditor::Freq_HOASpatAudioProcessorEditor (Freq_HOASpat
   addAndMakeVisible (clouds);
   cloudsAttachment = std::make_unique<ButtonAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramCloudsEnabled, clouds);
 
+  cloudsTimeVar.setButtonText ("Cloud motion (time variance)");
+  addAndMakeVisible (cloudsTimeVar);
+  cloudsTimeVarAttachment = std::make_unique<ButtonAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramCloudsTimeVarianceEnabled, cloudsTimeVar);
+
+  cloudTrimLabel.setText ("Cloud Trim (dB)", juce::dontSendNotification);
+  addAndMakeVisible (cloudTrimLabel);
+  cloudTrim.setSliderStyle (juce::Slider::LinearHorizontal);
+  cloudTrim.setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 18);
+  addAndMakeVisible (cloudTrim);
+  cloudTrimAttachment = std::make_unique<SliderAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramCloudTrimDb, cloudTrim);
+
   trimLabel.setText ("Output Trim (dB)", juce::dontSendNotification);
   addAndMakeVisible (trimLabel);
   trim.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -106,7 +117,7 @@ Freq_HOASpatAudioProcessorEditor::Freq_HOASpatAudioProcessorEditor (Freq_HOASpat
   addAndMakeVisible (trim);
   trimAttachment = std::make_unique<SliderAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramOutputTrimDb, trim);
 
-  setSize (520, 428);
+  setSize (520, 488);
 }
 
 Freq_HOASpatAudioProcessorEditor::~Freq_HOASpatAudioProcessorEditor()
@@ -171,14 +182,22 @@ void Freq_HOASpatAudioProcessorEditor::resized()
   bandDelay.setBounds (line5a);
 
   auto line5b = row (24);
-  clouds.setBounds (line5b);
+  auto leftTog = line5b.removeFromLeft ((line5b.getWidth() / 2) - 6);
+  auto rightTog = line5b;
+  leftTog.removeFromRight (6);
+  clouds.setBounds (leftTog);
+  cloudsTimeVar.setBounds (rightTog);
+
+  auto line5c = row (24);
+  cloudTrimLabel.setBounds (line5c.removeFromLeft (140));
+  cloudTrim.setBounds (line5c);
 
   auto line6 = row (24);
   trimLabel.setBounds (line6.removeFromLeft (140));
   trim.setBounds (line6);
 
   // Bottom row: re-randomize buttons
-  auto line7 = row (24);
+  auto line7 = row (48);
   auto left = line7.removeFromLeft ((line7.getWidth() / 2) - 4);
   auto right = line7;
   left.removeFromRight (4);

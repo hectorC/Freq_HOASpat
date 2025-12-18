@@ -218,6 +218,8 @@ void Freq_HOASpatAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const float posModDepthDeg = apvts.getRawParameterValue (paramPosModDepthDeg)->load();
     const float outputTrimDb = apvts.getRawParameterValue (paramOutputTrimDb)->load();
     const float outputGain = juce::Decibels::decibelsToGain (outputTrimDb);
+    const float cloudTrimDb = apvts.getRawParameterValue (paramCloudTrimDb)->load();
+    const float cloudGain = juce::Decibels::decibelsToGain (cloudTrimDb);
 
     // Weaker normalization so level doesn't drop as quickly with more bands.
     // Clouds are additionally normalised per-band so they don't just sound louder.
@@ -328,7 +330,7 @@ void Freq_HOASpatAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 const float inScaled = inRaw * perCloudSourceScale;
 
                 const float decOut = dec.process (inScaled);
-                const float src = (decorAmount * decOut) * outputGain;
+                const float src = (decorAmount * decOut) * outputGain * cloudGain;
 
                 for (int ch = 0; ch < effectiveHoaChannels; ++ch)
                     outPtrs[ch][n] += src * weights[(size_t) ch];
@@ -450,6 +452,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout Freq_HOASpatAudioProcessor::
         "Clouds",
         true));
 
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        paramCloudsTimeVarianceEnabled,
+        "Cloud Time Variance",
+        true));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        paramCloudTrimDb,
+        "Cloud Trim",
+        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.01f, 1.0f),
+        0.0f));
+
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         paramBandDelayMs,
         "Band Delay Spread (ms)",
@@ -459,7 +472,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Freq_HOASpatAudioProcessor::
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         paramOutputTrimDb,
         "Output Trim",
-        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.01f, 1.0f),
+        juce::NormalisableRange<float> (-24.0f, 24.0f, 0.01f, 1.0f),
         0.0f));
 
     return { params.begin(), params.end() };
@@ -473,6 +486,7 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
     const float sphereSpread = apvts.getRawParameterValue (paramSphereSpread)->load();
     const float decor = apvts.getRawParameterValue (paramDecorrelation)->load();
     const bool cloudsEnabled = apvts.getRawParameterValue (paramCloudsEnabled)->load() >= 0.5f;
+    const bool cloudsTimeVarEnabled = apvts.getRawParameterValue (paramCloudsTimeVarianceEnabled)->load() >= 0.5f;
     const float bandDelayMs = apvts.getRawParameterValue (paramBandDelayMs)->load();
     const uint32_t seed = delaySeed.load();
     const uint32_t posSeed = positionSeed.load();
@@ -514,9 +528,11 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
         needsDirectionRecalc = true;
     }
 
-    if (decor != lastDecorrelation)
+    const bool cloudsTimeVarChanged = (cloudsTimeVarEnabled != lastCloudsTimeVarianceEnabled);
+    if (decor != lastDecorrelation || cloudsTimeVarChanged)
     {
         lastDecorrelation = decor;
+        lastCloudsTimeVarianceEnabled = cloudsTimeVarEnabled;
 
         // Scale decorrelator depth with the user parameter.
         juce::Random rng (0xDEC0DEu);
@@ -526,7 +542,14 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
             for (int s = 0; s < kCloudSize; ++s)
             {
                 const int baseDelay = 6 + (int) rng.nextInt (90);
-                const float depth = (0.2f + 10.0f * decor) * bandScale;
+                float depth = (0.2f + 10.0f * decor) * bandScale;
+
+                // Optional A/B: remove time variance for the cloud sources.
+                // When Clouds is enabled, sources are indices [0..kCloudSize-1].
+                // When Clouds is disabled, only index 0 is used (keep its motion unchanged).
+                if (cloudsEnabled && ! cloudsTimeVarEnabled)
+                    depth = 0.0f;
+
                 const float lfoHz = 0.05f + rng.nextFloat() * 0.35f;
                 const float apA1 = 0.2f + rng.nextFloat() * 0.6f;
                 const float apA2 = 0.2f + rng.nextFloat() * 0.6f;
@@ -541,6 +564,10 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
     {
         lastCloudsEnabled = cloudsEnabled;
         // Doesn't change weights/directions, but it changes scaling and which weights we use.
+
+        // Force a decorrelator reconfigure on next call so the cloud time-variance toggle
+        // is applied consistently when entering/leaving Clouds mode.
+        lastDecorrelation = -1.0f;
     }
 
     // Re-randomize per-band position assignment and cloud offsets.

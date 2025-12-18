@@ -46,6 +46,8 @@ public:
   static constexpr const char* paramSphereSpread = "sphereSpread";
   static constexpr const char* paramDecorrelation = "decorrelation";
   static constexpr const char* paramCloudsEnabled = "cloudsEnabled";
+  static constexpr const char* paramCloudsTimeVarianceEnabled = "cloudsTimeVarianceEnabled";
+  static constexpr const char* paramCloudTrimDb = "cloudTrimDb";
   static constexpr const char* paramBandDelayMs = "bandDelayMs";
   static constexpr const char* paramOutputTrimDb = "outputTrimDb";
 
@@ -502,6 +504,7 @@ private:
     float lastBandDistributionBias = -1.0f;
     float lastDecorrelation = -1.0f;
     bool lastCloudsEnabled = true;
+    bool lastCloudsTimeVarianceEnabled = true;
     float lastBandDelayMs = -1.0f;
     uint32_t lastDelaySeed = 0;
     uint32_t lastPositionSeed = 0;

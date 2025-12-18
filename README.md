@@ -91,13 +91,18 @@ The intent is to turn spectral content into a spatial “constellation”: low/m
   - distributing **only the decorrelated component** to cloud points,
   - with additional normalization across the 6 cloud points.
 
+### Cloud Trim
+- **Cloud Trim (dB):** `-24 … +12`
+  - Adjusts the level of the **cloud layer only** (the decorrelated energy distributed to cloud directions).
+  - Does not affect the dry anchor at the band center.
+
 ### Inter-band Delay Spread
 - **Band Delay Spread (ms):** `0 … 2000`
   - Applies static per-band delays (deterministic-random) after the multiband split.
   - This helps separate band envelopes/phase so they don’t feel too locked together.
 
 ### Output Trim
-- **Output Trim (dB):** `-24 … +12`
+- **Output Trim (dB):** `-24 … +24`
   - Final output gain.
 
 ### Randomization Buttons
