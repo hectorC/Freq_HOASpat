@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="HoI52A" name="Freq_HOASpat" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" pluginFormats="buildVST3">
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" pluginFormats="buildVST3"
+              companyName="hcenteno.net" companyWebsite="https://hcenteno.net">
   <MAINGROUP id="bad20t" name="Freq_HOASpat">
     <GROUP id="{2811D748-59B2-D4B1-93EF-EBCA452BEEE3}" name="Source">
       <FILE id="i0tt9q" name="PluginProcessor.cpp" compile="1" resource="0"
