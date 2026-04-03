@@ -20,7 +20,7 @@ Freq_HOASpatAudioProcessorEditor::Freq_HOASpatAudioProcessorEditor (Freq_HOASpat
 
   orderLabel.setText ("Order", juce::dontSendNotification);
   addAndMakeVisible (orderLabel);
-  order.addItemList (juce::StringArray { "1st (4ch)", "2nd (9ch)", "3rd (16ch)" }, 1);
+  order.addItemList (juce::StringArray { "1st (4ch)", "2nd (9ch)", "3rd (16ch)", "4th (25ch)", "5th (36ch)" }, 1);
   addAndMakeVisible (order);
   orderAttachment = std::make_unique<ComboBoxAttachment> (audioProcessor.getAPVTS(), Freq_HOASpatAudioProcessor::paramOrder, order);
 

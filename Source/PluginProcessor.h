@@ -32,8 +32,9 @@ public:
   void randomiseBandDelays();
   void randomiseBandPositions();
 
-  static constexpr int kMaxAmbisonicOrder = 3;
-  static constexpr int kMaxHoaChannels = (kMaxAmbisonicOrder + 1) * (kMaxAmbisonicOrder + 1); // 16
+  static constexpr int kMaxAmbisonicOrder = 5;
+  static constexpr int kMaxHoaChannels = (kMaxAmbisonicOrder + 1) * (kMaxAmbisonicOrder + 1); // 36
+  static constexpr int kDefaultHoaChannels = (3 + 1) * (3 + 1); // 16 — default output bus stays at 3rd order for host compatibility
   static constexpr int kMinBands = 4;
   static constexpr int kMaxBands = 48;
 

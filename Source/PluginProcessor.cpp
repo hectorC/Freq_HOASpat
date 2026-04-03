@@ -17,7 +17,7 @@ Freq_HOASpatAudioProcessor::Freq_HOASpatAudioProcessor()
                       #if ! JucePlugin_IsSynth
                        .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                       #endif
-                                             .withOutput ("Output", juce::AudioChannelSet::discreteChannels (kMaxHoaChannels), true)
+                                             .withOutput ("Output", juce::AudioChannelSet::discreteChannels (kDefaultHoaChannels), true)
                      #endif
                        )
 #endif
@@ -165,7 +165,7 @@ bool Freq_HOASpatAudioProcessor::isBusesLayoutSupported (const BusesLayout& layo
         return false;
 
     const int outChans = out.size();
-    if (! (outChans == 4 || outChans == 9 || outChans == 16))
+    if (! (outChans == 4 || outChans == 9 || outChans == 16 || outChans == 25 || outChans == 36))
         return false;
 
     // Require discrete output (native HOA channels only).
@@ -334,7 +334,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Freq_HOASpatAudioProcessor::
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         paramOrder,
         "Order",
-        juce::StringArray { "1st", "2nd", "3rd" },
+        juce::StringArray { "1st", "2nd", "3rd", "4th", "5th" },
         2));
 
     params.push_back (std::make_unique<juce::AudioParameterInt> (
@@ -407,7 +407,10 @@ void Freq_HOASpatAudioProcessor::updateDSPFromParametersIfNeeded()
     const uint32_t posSeed = positionSeed.load();
 
     const int outputChans = getTotalNumOutputChannels();
-    const int maxOrderFromBus = (outputChans == 16 ? 3 : (outputChans == 9 ? 2 : 1));
+    const int maxOrderFromBus = (outputChans == 36 ? 5
+                               : (outputChans == 25 ? 4
+                               : (outputChans == 16 ? 3
+                               : (outputChans == 9  ? 2 : 1))));
     const int requestedOrder = (int) apvts.getRawParameterValue (paramOrder)->load() + 1;
     const int newEffectiveOrder = juce::jlimit (1, maxOrderFromBus, requestedOrder);
     const int newEffectiveHoaChans = (newEffectiveOrder + 1) * (newEffectiveOrder + 1);
