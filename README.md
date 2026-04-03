@@ -2,7 +2,7 @@
 
 A JUCE VST3 effect that splits a mono/stereo input into multiple frequency bands and encodes those bands into a Higher-Order Ambisonics (HOA) soundfield.
 
-The intent is to turn spectral content into a spatial “constellation”: low/mid/high bands can occupy different directions, with per-band decorrelation, optional inter-band delay decorrelation, randomized band-to-position assignment, and slow position modulation.
+The intent is to turn spectral content into a spatial soundfield: low/mid/high bands can occupy different directions, with per-band decorrelation, optional inter-band delay decorrelation, randomized band-to-position assignment, and slow position modulation.
 
 ## Audio I/O
 
